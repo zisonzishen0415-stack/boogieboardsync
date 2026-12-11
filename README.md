@@ -1,5 +1,18 @@
 # BoogieBoardSync
 
+**English below · 中文说明见后文**
+
+A user-space Windows driver that turns the discontinued **Boogie Board Sync 9.7** (a.k.a. **Improv Sync**, USB `VID_2914 / PID_0100`) back into a working **pen tablet / digitizer with pressure sensitivity** on Windows 10 / 11.
+
+- Real **Windows Ink** pen input — pressure, tip, side button, and hover — in OneNote, Whiteboard, Photoshop, Krita, and any Ink-aware app.
+- **USB HID** and **classic Bluetooth RFCOMM** transports. No kernel driver, no administrator rights.
+- System tray app with autostart, global hotkeys, pressure curves, screen/region mapping, and mouse mode.
+- Reads the vendor-defined HID collection (`FF00:0000`) and injects pen events via `InjectSyntheticPointerInput`.
+
+> Current version: **v0.6.0** · Windows 10 1809+ / Windows 11 · .NET Framework 4.8
+
+---
+
 把一台停产多年的 **Boogie Board Sync 9.7** 电子手写板，重新变成 Windows 上带压感的手写板。
 
 USB 插线或经典蓝牙连接，压感、笔尖、侧键、悬停直接进 Windows Ink —— OneNote、Whiteboard、Photoshop、Krita 等应用都能把它当数位板用。不需要安装内核驱动，不需要管理员权限。
