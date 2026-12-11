@@ -15,6 +15,12 @@ namespace BoogieBoardSync
         private static readonly Color DeadzoneColor = Color.FromArgb(28, 240, 170, 90);
 
         private readonly DriverRuntime runtime;
+        private int lastGeneration = -1;
+        private int lastRawX = -2;
+        private int lastRawPressure = -1;
+        private int lastMappedPressure = -1;
+        private bool lastTouch;
+        private int lastAgeBucket = -1;
 
         public PressureCurve(DriverRuntime runtime)
         {
@@ -30,7 +36,23 @@ namespace BoogieBoardSync
 
         public void UpdateFromRuntime()
         {
-            Invalidate();
+            int age = runtime.LastInputAgeMs;
+            int bucket = age < 3000 ? 0 : 1;
+            if (runtime.Generation != lastGeneration
+                || runtime.LastRawX != lastRawX
+                || runtime.LastRawPressure != lastRawPressure
+                || runtime.LastMappedPressure != lastMappedPressure
+                || runtime.LastTouch != lastTouch
+                || bucket != lastAgeBucket)
+            {
+                lastGeneration = runtime.Generation;
+                lastRawX = runtime.LastRawX;
+                lastRawPressure = runtime.LastRawPressure;
+                lastMappedPressure = runtime.LastMappedPressure;
+                lastTouch = runtime.LastTouch;
+                lastAgeBucket = bucket;
+                Invalidate();
+            }
         }
 
         protected override void OnPaint(PaintEventArgs e)

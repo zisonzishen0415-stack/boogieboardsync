@@ -15,6 +15,11 @@ namespace BoogieBoardSync
         private static readonly Color DotColor = Color.FromArgb(32, 145, 94);
 
         private readonly DriverRuntime runtime;
+        private int lastGeneration = -1;
+        private int lastRawX = -2;
+        private int lastRawY = -2;
+        private bool lastTouch;
+        private int lastAgeBucket = -1;
 
         public MappingPreview(DriverRuntime runtime)
         {
@@ -30,7 +35,21 @@ namespace BoogieBoardSync
 
         public void UpdateFromRuntime()
         {
-            Invalidate();
+            int age = runtime.LastInputAgeMs;
+            int bucket = age < 1200 ? 0 : (age <= 5000 ? 1 : 2);
+            if (runtime.Generation != lastGeneration
+                || runtime.LastRawX != lastRawX
+                || runtime.LastRawY != lastRawY
+                || runtime.LastTouch != lastTouch
+                || bucket != lastAgeBucket)
+            {
+                lastGeneration = runtime.Generation;
+                lastRawX = runtime.LastRawX;
+                lastRawY = runtime.LastRawY;
+                lastTouch = runtime.LastTouch;
+                lastAgeBucket = bucket;
+                Invalidate();
+            }
         }
 
         protected override void OnPaint(PaintEventArgs e)

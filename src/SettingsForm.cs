@@ -60,23 +60,19 @@ namespace BoogieBoardSync
 
             refreshTimer = new Timer();
             refreshTimer.Interval = 100;
-            refreshTimer.Tick += delegate(object sender, EventArgs e)
+            refreshTimer.Tick += delegate(object sender, EventArgs e) { RefreshLiveState(); };
+            VisibleChanged += delegate(object sender, EventArgs e)
             {
-                UpdateStatus();
-                if (pressureMonitor != null)
+                if (Visible)
                 {
-                    pressureMonitor.UpdateFromRuntime(owner.Runtime);
+                    RefreshLiveState();
+                    refreshTimer.Start();
                 }
-                if (mappingPreview != null)
+                else
                 {
-                    mappingPreview.UpdateFromRuntime();
-                }
-                if (pressureCurve != null)
-                {
-                    pressureCurve.UpdateFromRuntime();
+                    refreshTimer.Stop();
                 }
             };
-            refreshTimer.Start();
             Activated += delegate(object sender, EventArgs e) { LoadFromRuntime(); };
         }
 
@@ -1184,6 +1180,23 @@ namespace BoogieBoardSync
             rawMaxYNumeric.Value = 13942;
             loading = false;
             ApplyFromControls();
+        }
+
+        private void RefreshLiveState()
+        {
+            UpdateStatus();
+            if (pressureMonitor != null)
+            {
+                pressureMonitor.UpdateFromRuntime(owner.Runtime);
+            }
+            if (mappingPreview != null)
+            {
+                mappingPreview.UpdateFromRuntime();
+            }
+            if (pressureCurve != null)
+            {
+                pressureCurve.UpdateFromRuntime();
+            }
         }
 
         private void UpdateStatus()

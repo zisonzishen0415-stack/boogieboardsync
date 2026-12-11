@@ -24,6 +24,7 @@ namespace BoogieBoardSync
         private readonly object sync = new object();
         private readonly Options options;
         private volatile Snapshot current;
+        private volatile int generation;
         private bool mouseMode;
         private bool paused;
         private string connection = "auto";
@@ -84,6 +85,11 @@ namespace BoogieBoardSync
         public Snapshot Current
         {
             get { return current; }
+        }
+
+        public int Generation
+        {
+            get { return generation; }
         }
 
         public bool MouseMode
@@ -505,6 +511,7 @@ namespace BoogieBoardSync
                 pressureGamma,
                 pressureDeadzone,
                 pressureSmoothing);
+            generation++;
             current = new Snapshot(mapper, pressure, mouseMode, paused);
         }
 

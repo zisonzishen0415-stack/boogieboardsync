@@ -1737,6 +1737,7 @@ namespace BoogieBoardSync
             byte[] buffer = new byte[Math.Max(64, (int)device.InputReportByteLength)];
             int reports = 0;
             ReportProcessor processor = new ReportProcessor(runtime, injector, options);
+            LatencyStats perf = new LatencyStats();
 
             while (!stopRequested && !reconnectRequested)
             {
@@ -1759,7 +1760,9 @@ namespace BoogieBoardSync
                 }
 
                 reports++;
+                long procStart = Stopwatch.GetTimestamp();
                 processor.Process(buffer, count);
+                perf.OnReport(Stopwatch.GetTimestamp() - procStart);
             }
 
             Console.WriteLine("Stopped. reports={0} parsed={1} injected={2} failed={3}",
@@ -1777,6 +1780,7 @@ namespace BoogieBoardSync
             int hadReport = 0;
             int idleTicks = 0;
             ReportProcessor processor = new ReportProcessor(runtime, injector, options);
+            LatencyStats perf = new LatencyStats();
             Timer modeTimer = new Timer(delegate(object state)
             {
                 if (stopRequested || reconnectRequested || !transport.IsConnected)
@@ -1834,7 +1838,9 @@ namespace BoogieBoardSync
                     Interlocked.Exchange(ref hadReport, 1);
                     Interlocked.Exchange(ref lastReportTicks, DateTime.UtcNow.Ticks);
                     frames++;
+                    long procStart = Stopwatch.GetTimestamp();
                     processor.Process(buffer, count);
+                    perf.OnReport(Stopwatch.GetTimestamp() - procStart);
                 }
             }
             finally
@@ -1857,6 +1863,68 @@ namespace BoogieBoardSync
                 transport.ControlFrames,
                 injector.InjectedCount,
                 injector.FailedCount));
+        }
+
+        private sealed class LatencyStats
+        {
+            private static readonly long ActiveThresholdTicks = Stopwatch.Frequency / 5;
+            private long lastArrival = -1;
+            private long intervalSum;
+            private long intervalMax;
+            private int intervalCount;
+            private long procSum;
+            private long procMax;
+            private int reports;
+            private long lastLog;
+
+            public void OnReport(long procTicks)
+            {
+                long now = Stopwatch.GetTimestamp();
+                if (lastArrival >= 0)
+                {
+                    long interval = now - lastArrival;
+                    if (interval >= 0 && interval < ActiveThresholdTicks)
+                    {
+                        intervalSum += interval;
+                        if (interval > intervalMax)
+                        {
+                            intervalMax = interval;
+                        }
+                        intervalCount++;
+                    }
+                }
+                lastArrival = now;
+
+                procSum += procTicks;
+                if (procTicks > procMax)
+                {
+                    procMax = procTicks;
+                }
+                reports++;
+
+                if (lastLog == 0)
+                {
+                    lastLog = now;
+                }
+                if (now - lastLog >= Stopwatch.Frequency * 5)
+                {
+                    double ms = 1000.0 / Stopwatch.Frequency;
+                    double avgIntervalMs = intervalCount > 0 ? intervalSum / (double)intervalCount * ms : 0.0;
+                    double maxIntervalMs = intervalMax * ms;
+                    double avgProcMs = reports > 0 ? procSum / (double)reports * ms : 0.0;
+                    double maxProcMs = procMax * ms;
+                    AppLog.Write(string.Format(
+                        "perf: reports={0} interval avg={1:0.0}ms max={2:0.0}ms proc avg={3:0.00}ms max={4:0.00}ms",
+                        reports, avgIntervalMs, maxIntervalMs, avgProcMs, maxProcMs));
+                    intervalSum = 0;
+                    intervalMax = 0;
+                    intervalCount = 0;
+                    procSum = 0;
+                    procMax = 0;
+                    reports = 0;
+                    lastLog = now;
+                }
+            }
         }
 
         private sealed class ReportProcessor
@@ -1911,26 +1979,29 @@ namespace BoogieBoardSync
                     hasMouseMode = true;
                 }
 
-                string reportText = string.Format(
-                    "x={0} y={1} p={2} touch={3} hover={4} side={5}",
-                    x, y, pressure, touch, hover, side);
-                if (!snapshot.Paused)
+                if (options.Debug)
                 {
-                    if (lastTouchState && !touch)
+                    string reportText = string.Format(
+                        "x={0} y={1} p={2} touch={3} hover={4} side={5}",
+                        x, y, pressure, touch, hover, side);
+                    if (!snapshot.Paused)
                     {
-                        AppLog.Write("pen-up: [" + previousReport2 + "] -> [" + previousReport + "] -> [" + reportText + "]");
+                        if (lastTouchState && !touch)
+                        {
+                            AppLog.Write("pen-up: [" + previousReport2 + "] -> [" + previousReport + "] -> [" + reportText + "]");
+                        }
+                        if (touch && lastRawPressureState > 0
+                            && pressure > runtime.PressureMax
+                            && pressure - lastRawPressureState > 200)
+                        {
+                            AppLog.Write("pressure jump: [" + previousReport + "] -> [" + reportText + "]");
+                        }
                     }
-                    if (touch && lastRawPressureState > 0
-                        && pressure > runtime.PressureMax
-                        && pressure - lastRawPressureState > 200)
-                    {
-                        AppLog.Write("pressure jump: [" + previousReport + "] -> [" + reportText + "]");
-                    }
+                    previousReport2 = previousReport;
+                    previousReport = reportText;
+                    lastTouchState = touch;
+                    lastRawPressureState = pressure;
                 }
-                previousReport2 = previousReport;
-                previousReport = reportText;
-                lastTouchState = touch;
-                lastRawPressureState = pressure;
 
                 if (snapshot.Paused)
                 {
